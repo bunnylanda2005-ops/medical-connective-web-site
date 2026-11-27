@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if user is owner or admin
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (request.auth.uid == userId || request.resource.data.role == 'patient');
+    }
+
+    match /departments/{departmentId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    match /doctors/{doctorId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.patientId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && (resource.data.patientId == request.auth.uid || resource.resource.data.patientId == request.auth.uid);
+    }
+
+    match /medicalReports/{reportId} {
+      allow read: if isAuthenticated() && (resource.data.patientId == request.auth.uid);
+      allow create, update: if isAuthenticated() && request.resource.data.patientId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.patientId == request.auth.uid;
+    }
+  }
+}
